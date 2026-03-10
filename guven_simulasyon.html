@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPERASYON GÜVEN — Klinik Kriz Simülasyonu</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #ff2233;
+    --green: #00ff88;
+    --yellow: #ffcc00;
+    --blue: #00aaff;
+    --bg: #080c10;
+    --panel: #0d1520;
+    --border: #1a2a3a;
+    --text: #c8d8e8;
+    --dim: #4a6a8a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* SCANLINE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,136,0.015) 2px, rgba(0,255,136,0.015) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* GRID BACKGROUND */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,170,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,170,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 20px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    background: rgba(0,170,255,0.05);
+    border: 1px solid rgba(0,170,255,0.15);
+    border-radius: 4px;
+    margin-bottom: 24px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .topbar .status { color: var(--green); animation: blink 2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* TITLE */
+  .title-block {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .title-block .label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--red);
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+  .title-block h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 2px;
+    text-shadow: 0 0 30px rgba(0,255,136,0.3), 0 0 60px rgba(0,255,136,0.1);
+  }
+  .title-block h1 span { color: var(--green); }
+  .title-block .subtitle {
+    font-size: 14px;
+    color: var(--dim);
+    margin-top: 8px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* CIPHER DISPLAY */
+  .cipher-display {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+  .cipher-slot {
+    width: 52px;
+    height: 52px;
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel);
+    transition: all 0.4s;
+    position: relative;
+    overflow: hidden;
+  }
+  .cipher-slot.unlocked {
+    border-color: var(--green);
+    background: rgba(0,255,136,0.08);
+    box-shadow: 0 0 20px rgba(0,255,136,0.2);
+  }
+  .cipher-slot .letter {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--green);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.4s;
+  }
+  .cipher-slot.unlocked .letter {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .cipher-slot .waiting {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 18px;
+    color: var(--dim);
+  }
+  .cipher-slot.unlocked .waiting { display: none; }
+  .cipher-slot .num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--dim);
+    margin-top: 2px;
+  }
+
+  /* PROGRESS BAR */
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 32px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--green));
+    border-radius: 2px;
+    transition: width 0.6s ease;
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  /* FILE CARDS */
+  .file-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+  .file-card.locked { opacity: 0.4; pointer-events: none; }
+  .file-card.active { border-color: var(--blue); box-shadow: 0 0 20px rgba(0,170,255,0.1); }
+  .file-card.completed { border-color: var(--green); }
+
+  .file-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .file-header:hover { background: rgba(255,255,255,0.02); }
+
+  .file-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .file-icon.locked-icon { background: rgba(255,34,51,0.15); color: var(--red); border: 1px solid rgba(255,34,51,0.3); }
+  .file-icon.active-icon { background: rgba(0,170,255,0.15); color: var(--blue); border: 1px solid rgba(0,170,255,0.3); }
+  .file-icon.done-icon { background: rgba(0,255,136,0.15); color: var(--green); border: 1px solid rgba(0,255,136,0.3); }
+
+  .file-meta { flex: 1; }
+  .file-meta .file-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+  }
+  .file-meta .file-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    margin-top: 2px;
+  }
+
+  .file-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+  .badge-locked { color: var(--red); border: 1px solid rgba(255,34,51,0.3); background: rgba(255,34,51,0.08); }
+  .badge-active { color: var(--blue); border: 1px solid rgba(0,170,255,0.3); background: rgba(0,170,255,0.08); animation: blink 1.5s infinite; }
+  .badge-done { color: var(--green); border: 1px solid rgba(0,255,136,0.3); background: rgba(0,255,136,0.08); }
+  .badge-time { color: var(--yellow); border: 1px solid rgba(255,204,0,0.3); background: rgba(255,204,0,0.08); font-size: 10px; padding: 4px 8px; border-radius: 3px; font-family: 'Share Tech Mono', monospace; }
+
+  /* FILE BODY */
+  .file-body {
+    padding: 0 20px 20px;
+    display: none;
+  }
+  .file-body.open { display: block; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin-bottom: 20px;
+  }
+
+  /* QUESTION BLOCK */
+  .question-block {
+    margin-bottom: 20px;
+  }
+  .question-text {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 14px;
+    line-height: 1.5;
+  }
+  .question-text .q-num {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--blue);
+    font-size: 11px;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  /* OPTIONS */
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(255,255,255,0.02);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .option:hover { border-color: var(--blue); background: rgba(0,170,255,0.06); }
+  .option.correct { border-color: var(--green) !important; background: rgba(0,255,136,0.1) !important; color: var(--green); }
+  .option.wrong { border-color: var(--red) !important; background: rgba(255,34,51,0.1) !important; color: var(--red); }
+  .option.disabled { pointer-events: none; }
+  .option .opt-letter {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--dim);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .option.correct .opt-letter { color: var(--green); }
+  .option.wrong .opt-letter { color: var(--red); }
+
+  /* OPEN QUESTION */
+  .open-input {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .open-input input {
+    flex: 1;
+    background: rgba(0,170,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .open-input input:focus { border-color: var(--blue); }
+  .open-input input.correct-input { border-color: var(--green); background: rgba(0,255,136,0.05); }
+  .open-input input.wrong-input { border-color: var(--red); background: rgba(255,34,51,0.05); }
+
+  .btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+  .btn-check {
+    background: rgba(0,170,255,0.15);
+    color: var(--blue);
+    border: 1px solid rgba(0,170,255,0.3);
+  }
+  .btn-check:hover { background: rgba(0,170,255,0.25); }
+
+  /* FEEDBACK */
+  .feedback {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 1.5;
+    display: none;
+  }
+  .feedback.correct-fb {
+    background: rgba(0,255,136,0.08);
+    border: 1px solid rgba(0,255,136,0.2);
+    color: var(--green);
+  }
+  .feedback.wrong-fb {
+    background: rgba(255,204,0,0.08);
+    border: 1px solid rgba(255,204,0,0.2);
+    color: var(--yellow);
+  }
+  .feedback.show { display: block; }
+
+  /* UNLOCK ANIMATION */
+  .unlock-banner {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    background: rgba(0,255,136,0.08);
+    border: 1px solid rgba(0,255,136,0.3);
+    border-radius: 8px;
+    margin-top: 16px;
+    animation: slideIn 0.5s ease;
+  }
+  .unlock-banner.show { display: flex; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+  .unlock-letter-big {
+    font-family: 'Orbitron', monospace;
+    font-size: 36px;
+    font-weight: 900;
+    color: var(--green);
+    text-shadow: 0 0 20px rgba(0,255,136,0.5);
+    flex-shrink: 0;
+  }
+  .unlock-text .unlock-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    color: var(--green);
+    letter-spacing: 2px;
+  }
+  .unlock-text .unlock-desc {
+    font-size: 13px;
+    color: var(--text);
+    margin-top: 4px;
+  }
+  .btn-next {
+    margin-left: auto;
+    background: rgba(0,255,136,0.15);
+    color: var(--green);
+    border: 1px solid rgba(0,255,136,0.3);
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 10px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+  .btn-next:hover { background: rgba(0,255,136,0.25); box-shadow: 0 0 15px rgba(0,255,136,0.2); }
+
+  /* KARAR AĞACI */
+  .tree-step {
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(0,0,0,0.2);
+  }
+  .tree-step-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--blue);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+  .tree-step-q {
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+
+  /* FINAL SCREEN */
+  #final-screen {
+    display: none;
+    text-align: center;
+    padding: 40px 20px;
+    background: var(--panel);
+    border: 1px solid rgba(0,255,136,0.3);
+    border-radius: 12px;
+    margin-top: 24px;
+    animation: slideIn 0.6s ease;
+  }
+  #final-screen.show { display: block; }
+  .final-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(24px, 5vw, 48px);
+    font-weight: 900;
+    color: var(--green);
+    text-shadow: 0 0 40px rgba(0,255,136,0.4);
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+  .final-subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--dim);
+    letter-spacing: 3px;
+    margin-bottom: 32px;
+  }
+  .outcomes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+    text-align: left;
+  }
+  .outcome-card {
+    padding: 14px;
+    border: 1px solid rgba(0,255,136,0.2);
+    border-radius: 8px;
+    background: rgba(0,255,136,0.05);
+  }
+  .outcome-card .oc-letter {
+    font-family: 'Orbitron', monospace;
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--green);
+    margin-bottom: 4px;
+  }
+  .outcome-card .oc-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+  .outcome-card .oc-desc {
+    font-size: 12px;
+    color: var(--dim);
+    line-height: 1.4;
+  }
+  .final-motto {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--green);
+    letter-spacing: 2px;
+    padding: 16px;
+    border: 1px solid rgba(0,255,136,0.2);
+    border-radius: 6px;
+    background: rgba(0,255,136,0.04);
+  }
+
+  /* TIMER */
+  .timer-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--yellow);
+  }
+  .timer-display.urgent { color: var(--red); animation: blink 0.5s infinite; }
+
+  .btn-continue {
+    margin-top: 8px;
+    background: rgba(255,204,0,0.15);
+    color: var(--yellow);
+    border: 1px solid rgba(255,204,0,0.35);
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 9px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    display: inline-block;
+  }
+  .btn-continue:hover { background: rgba(255,204,0,0.25); }
+
+  /* HINT */
+  .hint-text {
+    font-size: 13px;
+    color: var(--dim);
+    font-style: italic;
+    margin-top: 6px;
+  }
+
+  /* ATTEMPT COUNT */
+  .attempts {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .attempt-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--red);
+  }
+  .attempt-dot.used { background: var(--dim); }
+
+  @media (max-width: 600px) {
+    .cipher-slot { width: 44px; height: 44px; }
+    .unlock-letter-big { font-size: 28px; }
+    .btn-next { margin-top: 8px; margin-left: 0; }
+    .unlock-banner { flex-wrap: wrap; }
+  }
+
+  /* ── GİRİŞ EKRANI ── */
+  #login-screen {
+    position: fixed; inset: 0; z-index: 99999;
+    background: #080c10;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    font-family: 'Rajdhani', sans-serif;
+  }
+  #login-screen::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,136,0.015) 2px, rgba(0,255,136,0.015) 4px);
+    pointer-events: none;
+  }
+  #login-screen::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,170,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,170,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+  .login-box {
+    position: relative; z-index: 2;
+    background: #0d1520;
+    border: 1px solid #1a2a3a;
+    border-radius: 12px;
+    padding: 40px 36px;
+    width: min(420px, 92vw);
+    text-align: center;
+    box-shadow: 0 0 60px rgba(0,170,255,0.08);
+  }
+  .login-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; letter-spacing: 4px;
+    color: #ff2233; margin-bottom: 10px;
+    animation: blink 2s infinite;
+  }
+  .login-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(20px,5vw,32px); font-weight: 900;
+    color: #fff; letter-spacing: 2px; margin-bottom: 4px;
+    text-shadow: 0 0 30px rgba(0,255,136,0.3);
+  }
+  .login-title span { color: #00ff88; }
+  .login-sub {
+    font-size: 13px; color: #4a6a8a;
+    letter-spacing: 1px; text-transform: uppercase; margin-bottom: 32px;
+  }
+  .login-field {
+    margin-bottom: 16px; text-align: left;
+  }
+  .login-field label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; letter-spacing: 2px;
+    color: #4a6a8a; display: block; margin-bottom: 6px;
+  }
+  .login-field input {
+    width: 100%;
+    background: rgba(0,170,255,0.05);
+    border: 1px solid #1a2a3a;
+    border-radius: 6px;
+    padding: 12px 14px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px; font-weight: 500;
+    outline: none;
+    transition: border-color 0.2s;
+    box-sizing: border-box;
+  }
+  .login-field input:focus { border-color: #00aaff; }
+  .login-field input::placeholder { color: #2a4a6a; }
+  .login-btn {
+    width: 100%; margin-top: 8px;
+    background: rgba(0,255,136,0.12);
+    color: #00ff88;
+    border: 1px solid rgba(0,255,136,0.35);
+    border-radius: 6px;
+    padding: 14px;
+    font-family: 'Orbitron', monospace;
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .login-btn:hover { background: rgba(0,255,136,0.22); box-shadow: 0 0 20px rgba(0,255,136,0.2); }
+  .login-error {
+    color: #ff2233; font-size: 12px;
+    font-family: 'Share Tech Mono', monospace;
+    margin-top: 10px; display: none;
+  }
+  #student-badge {
+    display: none;
+    position: fixed; top: 12px; right: 16px; z-index: 9998;
+    background: rgba(0,170,255,0.1);
+    border: 1px solid rgba(0,170,255,0.25);
+    border-radius: 6px; padding: 6px 12px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px; color: #00aaff;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ── GİRİŞ EKRANI ── -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-tag">● ERİŞİM DOĞRULAMA GEREKLİ</div>
+    <div class="login-title">OPERASYON <span>GÜVEN</span></div>
+    <div class="login-sub">Klinik Kriz Simülasyonu</div>
+    <div class="login-field">
+      <label>AD SOYAD</label>
+      <input type="text" id="input-name" placeholder="Adınızı ve soyadınızı girin" autocomplete="off" />
+    </div>
+    <div class="login-field">
+      <label>SINIF / GRUP</label>
+      <input type="text" id="input-class" placeholder="Örn: 2-A, Grup 3" autocomplete="off" />
+    </div>
+    <button class="login-btn" onclick="startGame()">▶ SİMÜLASYONU BAŞLAT</button>
+    <div class="login-error" id="login-error">⚠ Lütfen adınızı ve sınıfınızı girin.</div>
+  </div>
+</div>
+
+<!-- Öğrenci rozeti (oyun sırasında görünür) -->
+<div id="student-badge" id="student-badge">👤 <span id="badge-name"></span></div>
+
+<div class="container">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <span>KORUYUCU KLİNİK V4.5 | KRİTİK DURUM</span>
+    <span class="status">● SİSTEM AKTIF</span>
+    <span class="timer-display" id="main-timer">⏱ 00:00</span>
+  </div>
+
+  <!-- TITLE -->
+  <div class="title-block">
+    <div class="label">[ OPERASYON ]</div>
+    <h1>GÜVEN<span>_</span></h1>
+    <div class="subtitle">Malpraktis &amp; Klinik Kriz Simülasyonu</div>
+  </div>
+
+  <!-- CIPHER SLOTS -->
+  <div class="cipher-display">
+    <div class="cipher-slot" id="slot-0"><span class="waiting">_</span><span class="letter">G</span><span class="num">01</span></div>
+    <div class="cipher-slot" id="slot-1"><span class="waiting">_</span><span class="letter">Ü</span><span class="num">02</span></div>
+    <div class="cipher-slot" id="slot-2"><span class="waiting">_</span><span class="letter">V</span><span class="num">03</span></div>
+    <div class="cipher-slot" id="slot-3"><span class="waiting">_</span><span class="letter">E</span><span class="num">04</span></div>
+    <div class="cipher-slot" id="slot-4"><span class="waiting">_</span><span class="letter">N</span><span class="num">05</span></div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+
+  <!-- ===== FILE 1 ===== -->
+  <div class="file-card active" id="file-1">
+    <div class="file-header" onclick="toggleFile(1)">
+      <div class="file-icon active-icon">📂</div>
+      <div class="file-meta">
+        <div class="file-num">DOSYA 01 / 05</div>
+        <div class="file-title">Birey mi, Sistem mi?</div>
+      </div>
+      <span class="file-badge badge-time">2×2 dk</span>
+      <span class="file-badge badge-active" id="badge-1">AKTİF</span>
+    </div>
+    <div class="file-body open" id="body-1">
+      <div class="divider"></div>
+
+      <!-- Q1.1 -->
+      <div class="question-block">
+        <div id="qtimer-q1" style="margin-bottom:12px;"></div>
+        <div class="question-text">
+          <span class="q-num">[ SORU 1.1 ]</span>
+          Türkiye'deki araştırmalara göre, tıbbi hataların kaçta kaçı bireysel yetersizlikten değil, <em>sistem hatalarından</em> kaynaklanmaktadır?
+        </div>
+        <div class="options" id="q1-opts">
+          <div class="option" onclick="checkMC(this,'q1','wrong')"><span class="opt-letter">A)</span> %2</div>
+          <div class="option" onclick="checkMC(this,'q1','wrong')"><span class="opt-letter">B)</span> %16,6</div>
+          <div class="option" onclick="checkMC(this,'q1','correct')"><span class="opt-letter">C)</span> %98</div>
+        </div>
+        <div class="feedback correct-fb" id="q1-correct">✅ Doğru! Hataların %98'i önlenebilir sistem kaynaklı hatalardır. Bireyler değil, sistem iyileştirilmelidir.</div>
+        <div class="feedback wrong-fb" id="q1-wrong">⚠️ İpucu: PDF'deki pasta grafiğindeki büyük dilime bak — "Sistem Kaynaklı" kaç yüzde gösteriyor?</div>
+      </div>
+
+      <!-- Q1.2 -->
+      <div class="question-block" id="q2-block" style="opacity:0.3;pointer-events:none;transition:all 0.4s">
+        <div id="qtimer-q2" style="margin-bottom:12px;"></div>
+        <div class="question-text">
+          <span class="q-num">[ SORU 1.2 ]</span>
+          Hemşirelerin %63,4'ü hataları bildirmemektedir. Bu durumu düzeltmek için hangi kurum kültürü öncelikli olmalıdır?
+        </div>
+        <div class="options" id="q2-opts">
+          <div class="option" onclick="checkMC(this,'q2','wrong')"><span class="opt-letter">A)</span> Suçlayıcı Kültür</div>
+          <div class="option" onclick="checkMC(this,'q2','correct')"><span class="opt-letter">B)</span> Şeffaf Bildirim Kültürü</div>
+        </div>
+        <div class="feedback correct-fb" id="q2-correct">✅ Doğru! Suçlamak hatayı gizletir; şeffaflık sistemi iyileştirir.</div>
+        <div class="feedback wrong-fb" id="q2-wrong">⚠️ İpucu: Hata bildirilmezse sistem nasıl düzelir? Suçlama mı, şeffaflık mı daha güvenli?</div>
+      </div>
+
+      <div class="unlock-banner" id="unlock-1">
+        <div class="unlock-letter-big">G</div>
+        <div class="unlock-text">
+          <div class="unlock-title">ŞİFRE ÇÖZÜLDÜ</div>
+          <div class="unlock-desc"><strong>G — Güvenli Sistem.</strong> Hataların kaynağı bireyler değil, sistemdir.</div>
+        </div>
+        <button class="btn-next" onclick="openNext(2)">DOSYA 02 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== FILE 2 ===== -->
+  <div class="file-card locked" id="file-2">
+    <div class="file-header" onclick="toggleFile(2)">
+      <div class="file-icon locked-icon">🔒</div>
+      <div class="file-meta">
+        <div class="file-num">DOSYA 02 / 05</div>
+        <div class="file-title">Kritik Tehlike Alanı</div>
+      </div>
+      <span class="file-badge badge-time">2×2 dk</span>
+      <span class="file-badge badge-locked" id="badge-2">KİLİTLİ</span>
+    </div>
+    <div class="file-body" id="body-2">
+      <div class="divider"></div>
+
+      <div class="question-block">
+        <div id="qtimer-q3" style="margin-bottom:12px;"></div>
+        <div class="question-text">
+          <span class="q-num">[ SORU 2.1 — AÇIK UÇLU ]</span>
+          Hemşire hatalarının <em>en büyük kısmını</em> oluşturan alan hangisidir? (Tek kelime ile yazınız)
+        </div>
+        <div class="open-input">
+          <input type="text" id="q3-input" placeholder="Cevabınızı yazın..." onkeydown="if(event.key==='Enter')checkOpen('q3')">
+          <button class="btn btn-check" onclick="checkOpen('q3')">KONTROL</button>
+        </div>
+        <div class="feedback correct-fb" id="q3-correct">✅ Doğru! İlaç hataları; yanlış yol, yanlış doz, yanlış bölge ve yan etki ihmali en riskli kategorilerdir.</div>
+        <div class="feedback wrong-fb" id="q3-wrong">⚠️ İpucu: Dosya 2'nin başlığı "Kritik Tehlike Alanı". Günlük pratikte en sık ne uyguluyorsunuz?</div>
+      </div>
+
+      <div class="question-block" id="q4-block" style="opacity:0.3;pointer-events:none;transition:all 0.4s">
+        <div id="qtimer-q4" style="margin-bottom:12px;"></div>
+        <div class="question-text">
+          <span class="q-num">[ SORU 2.2 ]</span>
+          Bir ilacın tüple verilmesi gerekirken IV (damar içi) verilmesi hangi hata sınıfına girer?
+        </div>
+        <div class="options" id="q4-opts">
+          <div class="option" onclick="checkMC(this,'q4','wrong')"><span class="opt-letter">A)</span> Yanlış Doz</div>
+          <div class="option" onclick="checkMC(this,'q4','correct')"><span class="opt-letter">B)</span> Yanlış Yol (Route)</div>
+          <div class="option" onclick="checkMC(this,'q4','wrong')"><span class="opt-letter">C)</span> Yan Etki İhmali</div>
+        </div>
+        <div class="feedback correct-fb" id="q4-correct">✅ Doğru! Yanlış uygulama yolu, geri dönülemez hasarlara yol açabilir.</div>
+        <div class="feedback wrong-fb" id="q4-wrong">⚠️ İpucu: Sorun miktarla değil, hangi yoldan verildiğiyle ilgili — tüp mü, damar içi mi?</div>
+      </div>
+
+      <div class="unlock-banner" id="unlock-2">
+        <div class="unlock-letter-big">Ü</div>
+        <div class="unlock-text">
+          <div class="unlock-title">ŞİFRE ÇÖZÜLDÜ</div>
+          <div class="unlock-desc"><strong>Ü — Üst Düzey Dikkat.</strong> İlaç uygulamalarında 5 doğru asla unutulmamalıdır.</div>
+        </div>
+        <button class="btn-next" onclick="openNext(3)">DOSYA 03 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== FILE 3 ===== -->
+  <div class="file-card locked" id="file-3">
+    <div class="file-header" onclick="toggleFile(3)">
+      <div class="file-icon locked-icon">🔒</div>
+      <div class="file-meta">
+        <div class="file-num">DOSYA 03 / 05</div>
+        <div class="file-title">Mahkeme Salonu</div>
+      </div>
+      <span class="file-badge badge-time">2×2 dk</span>
+      <span class="file-badge badge-locked" id="badge-3">KİLİTLİ</span>
+    </div>
+    <div class="file-body" id="body-3">
+      <div class="divider"></div>
+
+      <div class="question-block">
+        <div id="qtimer-q5" style="margin-bottom:12px;"></div>
+        <div class="question-text">
+          <span class="q-num">[ SORU 3.1 — AÇIK UÇLU ]</span>
+          Tedavi amacı olan, ancak dikkatsizlik veya özensizlik sonucu istenmeyen zararın oluşmasına ne ad verilir? (TCK Madde 89)
+        </div>
+        <div class="open-input">
+          <input type="text" id="q5-input" placeholder="Hukuki terimi yazın..." onkeydown="if(event.key==='Enter')checkOpen('q5')">
+          <button class="btn btn-check" onclick="checkOpen('q5')">KONTROL</button>
+        </div>
+        <div class="feedback correct-fb" id="q5-correct">✅ Doğru! Taksir; niyet olmaksızın, özen eksikliğiyle oluşan zarardır. TCK 89 kapsamındadır.</div>
+        <div class="feedback wrong-fb" id="q5-wrong">⚠️ İpucu: Niyeti yoktu ama dikkatini de göstermedi. Bu "kast" değil, ne?</div>
+      </div>
+
+      <div class="question-block" id="q6-block" style="opacity:0.3;pointer-events:none;transition:all 0.4s">
+        <div id="qtimer-q6" style="margin-bottom:12px;"></div>
+        <div class="question-text">
+          <span class="q-num">[ SORU 3.2 ]</span>
+          "Sonucu bilerek ve isteyerek gerçekleştirmek, tedavi amacı bulunmamak" — bu tanım hangi hukuki kavramdır?
+        </div>
+        <div class="options" id="q6-opts">
+          <div class="option" onclick="checkMC(this,'q6','wrong')"><span class="opt-letter">A)</span> Taksir</div>
+          <div class="option" onclick="checkMC(this,'q6','correct')"><span class="opt-letter">B)</span> Kast</div>
+        </div>
+        <div class="feedback correct-fb" id="q6-correct">✅ Doğru! Kast = bilinçli, isteyerek yapılan zarar. Ağır ceza ve haksız fiil sorumluluğuna yol açar.</div>
+        <div class="feedback wrong-fb" id="q6-wrong">⚠️ İpucu: "Bilerek ve isteyerek" — bu kaza değil, bilinçli bir eylem. Hukuki adı ne?</div>
+      </div>
+
+      <div class="unlock-banner" id="unlock-3">
+        <div class="unlock-letter-big">V</div>
+        <div class="unlock-text">
+          <div class="unlock-title">ŞİFRE ÇÖZÜLDÜ</div>
+          <div class="unlock-desc"><strong>V — Vicdani ve Yasal Sınır.</strong> Kast ile taksir ayrımı her sağlık çalışanının bilmesi gereken temel hukuki bilgidir.</div>
+        </div>
+        <button class="btn-next" onclick="openNext(4)">DOSYA 04 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== FILE 4 ===== -->
+  <div class="file-card locked" id="file-4">
+    <div class="file-header" onclick="toggleFile(4)">
+      <div class="file-icon locked-icon">🔒</div>
+      <div class="file-meta">
+        <div class="file-num">DOSYA 04 / 05</div>
+        <div class="file-title">Pediatrik YBÜ Krizi</div>
+      </div>
+      <span class="file-badge badge-time">2×2 dk</span>
+      <span class="file-badge badge-locked" id="badge-4">KİLİTLİ</span>
+    </div>
+    <div class="file-body" id="body-4">
+      <div class="divider"></div>
+
+      <div style="padding:12px 14px;background:rgba(255,34,51,0.06);border:1px solid rgba(255,34,51,0.2);border-radius:8px;margin-bottom:16px;font-size:13px;line-height:1.6;color:#ddd;">
+        <strong style="color:var(--red)">⚠ VAKA:</strong> 12 aylık, 10 kg ağırlığında stabil olmayan bir bebek. Saat 19:00'da göğüs tüpünden 60 ml kan drenajı, Hct %28. Saat 20:10'da hekim <em>1 ünite ES (Eritrosit Süspansiyonu)</em> ister ve "Benim sorumluluğumda, hemen tak!" diye ısrar eder. Siz yeni mezun Hemşire A'sınız.
+      </div>
+
+      <!-- Karar Adım 1 -->
+      <div class="tree-step" id="tree-step-1">
+        <div id="qtimer-q7" style="margin-bottom:12px;"></div>
+        <div class="tree-step-label">[ KARAR NOKTASI 1 / 2 ]</div>
+        <div class="tree-step-q">10 kg'lık bir bebek için 1 ünite ES miktarından şüphe ediyorsunuz. Ne yaparsınız?</div>
+        <div class="options" id="q7-opts">
+          <div class="option" onclick="checkMC(this,'q7','wrong')"><span class="opt-letter">A)</span> "Hekim benden kıdemli, uygularım."</div>
+          <div class="option" onclick="checkMC(this,'q7','correct')"><span class="opt-letter">B)</span> Hekimle tekrar görüşür, endişemi açıkça dile getiririm.</div>
+        </div>
+        <div class="feedback correct-fb" id="q7-correct">✅ Doğru karar! Şüpheyi dile getirmek hem etik hem yasal bir yükümlülüktür.</div>
+        <div class="feedback wrong-fb" id="q7-wrong">⚠️ Körü körüne itaat yasal bir savunma değildir. Şüphe varsa, sorgulamak zorundasınız!</div>
+      </div>
+
+      <!-- Karar Adım 2 -->
+      <div class="tree-step" id="tree-step-2" style="opacity:0.3;pointer-events:none;transition:all 0.4s">
+        <div id="qtimer-q8" style="margin-bottom:12px;"></div>
+        <div class="tree-step-label">[ KARAR NOKTASI 2 / 2 ]</div>
+        <div class="tree-step-q">Hekim hâlâ ısrar ediyor: "Sen hemşiresin, sadece uygula!" Bir sonraki adımınız ne olmalı?</div>
+        <div class="options" id="q8-opts">
+          <div class="option" onclick="checkMC(this,'q8','wrong')"><span class="opt-letter">A)</span> Körü körüne uygulamak zorundayım, hekimin sorumluluğu.</div>
+          <div class="option" onclick="checkMC(this,'q8','correct')"><span class="opt-letter">B)</span> İstemi reddederim, durumu kayıt altına alırım ve üst amiri/ekibi bilgilendiririm.</div>
+        </div>
+        <div class="feedback correct-fb" id="q8-correct">✅ Doğru! Anayasa 137 ve TCK 24/3 gereği, açıkça suç teşkil eden emir uygulanamaz. Kayıt altına almak sizi korur.</div>
+        <div class="feedback wrong-fb" id="q8-wrong">⚠️ İpucu: Saat 23:00'da bebek oksijen satürasyonu %86 — aşırı sıvı yüklemesi! Hemşirenin de bağımsız yasal sorumluluğu vardır.</div>
+      </div>
+
+      <div class="unlock-banner" id="unlock-4">
+        <div class="unlock-letter-big">E</div>
+        <div class="unlock-text">
+          <div class="unlock-title">ŞİFRE ÇÖZÜLDÜ</div>
+          <div class="unlock-desc"><strong>E — Etik Red.</strong> Körü körüne itaat, hukuki bir savunma değildir. Anayasa 137 ve TCK 24/3.</div>
+        </div>
+        <button class="btn-next" onclick="openNext(5)">DOSYA 05 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== FILE 5 ===== -->
+  <div class="file-card locked" id="file-5">
+    <div class="file-header" onclick="toggleFile(5)">
+      <div class="file-icon locked-icon">🔒</div>
+      <div class="file-meta">
+        <div class="file-num">DOSYA 05 / 05</div>
+        <div class="file-title">Etik Karar &amp; Gizlilik</div>
+      </div>
+      <span class="file-badge badge-time">2×2 dk</span>
+      <span class="file-badge badge-locked" id="badge-5">KİLİTLİ</span>
+    </div>
+    <div class="file-body" id="body-5">
+      <div class="divider"></div>
+
+      <div class="question-block">
+        <div id="qtimer-q9" style="margin-bottom:12px;"></div>
+        <div class="question-text">
+          <span class="q-num">[ SORU 5.1 — AÇIK UÇLU ]</span>
+          Hastanın yara fotoğrafını, üzerinde protokol numarası görünecek şekilde bir WhatsApp grubunda paylaşmak hangi hukuki ihlali oluşturur? (Kısaca yazınız)
+        </div>
+        <div class="open-input">
+          <input type="text" id="q9-input" placeholder="İhlal türünü yazın..." onkeydown="if(event.key==='Enter')checkOpen('q9')">
+          <button class="btn btn-check" onclick="checkOpen('q9')">KONTROL</button>
+        </div>
+        <div class="feedback correct-fb" id="q9-correct">✅ Doğru! Kişisel sağlık verisi en hassas mahremiyet kategorisindedir. KVKK ve hasta hakları yönetmeliği kapsamında ağır ihlaldir.</div>
+        <div class="feedback wrong-fb" id="q9-wrong">⚠️ İpucu: Hasta bilgisi kişisel veri. Sosyal medya veya mesajlaşma uygulaması üzerinden paylaşım hangi hakkı ihlal eder?</div>
+      </div>
+
+      <div class="question-block" id="q10-block" style="opacity:0.3;pointer-events:none;transition:all 0.4s">
+        <div id="qtimer-q10" style="margin-bottom:12px;"></div>
+        <div class="question-text">
+          <span class="q-num">[ SORU 5.2 ]</span>
+          Klinik kayıt tutmanın temel kuralı nedir?
+        </div>
+        <div class="options" id="q10-opts">
+          <div class="option" onclick="checkMC(this,'q10','wrong')"><span class="opt-letter">A)</span> "Hızlı yaptıysan sorun yoktur."</div>
+          <div class="option" onclick="checkMC(this,'q10','correct')"><span class="opt-letter">B)</span> "Yazılmamışsa, yapılmamıştır."</div>
+        </div>
+        <div class="feedback correct-fb" id="q10-correct">✅ Mükemmel! Eksiksiz dokümantasyon, malpraktis davalarında en güçlü savunma aracıdır.</div>
+        <div class="feedback wrong-fb" id="q10-wrong">⚠️ İpucu: Mahkemede "yapıldı" demek yeterli mi? Kanıt ne olabilir?</div>
+      </div>
+
+      <div class="unlock-banner" id="unlock-5">
+        <div class="unlock-letter-big">N</div>
+        <div class="unlock-text">
+          <div class="unlock-title">ŞİFRE ÇÖZÜLDÜ</div>
+          <div class="unlock-desc"><strong>N — Nitelikli Kayıt.</strong> Yazılmamışsa yapılmamıştır. Kayıt, savunmanın temelidir.</div>
+        </div>
+        <button class="btn-next" onclick="showFinal()">🔓 SİSTEMİ KURTAR →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINAL -->
+  <div id="final-screen">
+    <div class="final-title">G-Ü-V-E-N</div>
+    <div class="final-subtitle">[ SİSTEM KİLİDİ AÇILDI — NİHAİ SAVUNMA TAMAMLANDI ]</div>
+    <div class="outcomes">
+      <div class="outcome-card">
+        <div class="oc-letter">G</div>
+        <div class="oc-title">Güvenli Sistem</div>
+        <div class="oc-desc">Hataların %98'i sistem kaynaklıdır. Çözüm suçlamak değil, sistemi iyileştirmektir.</div>
+      </div>
+      <div class="outcome-card">
+        <div class="oc-letter">Ü</div>
+        <div class="oc-title">Üst Düzey Dikkat</div>
+        <div class="oc-desc">İlaç doğrulama adımları asla atlanmamalı. Yanlış yol hayati tehlike demektir.</div>
+      </div>
+      <div class="outcome-card">
+        <div class="oc-letter">V</div>
+        <div class="oc-title">Vicdani Sınır</div>
+        <div class="oc-desc">Kast ile taksir ayrımını bilmek her sağlık çalışanının temel hukuki görevidir.</div>
+      </div>
+      <div class="outcome-card">
+        <div class="oc-letter">E</div>
+        <div class="oc-title">Etik Red</div>
+        <div class="oc-desc">Körü körüne itaat yasal savunma değildir. Anayasa 137 ve TCK 24/3 sizi korur.</div>
+      </div>
+      <div class="outcome-card">
+        <div class="oc-letter">N</div>
+        <div class="oc-title">Nitelikli Kayıt</div>
+        <div class="oc-desc">Yazılmamışsa yapılmamıştır. Eksiksiz dokümantasyon en güçlü savunmadır.</div>
+      </div>
+    </div>
+    <div class="final-motto">[ MESLEKİ YETERLİLİK VE YASAL FARKINDALIK, HAYAT KURTARIR. ]</div>
+  </div>
+
+</div>
+
+<script>
+  // ─── CONSTANTS ────────────────────────────────────────────────────────────
+  const Q_TIME = 120; // 2 minutes per question
+  const MAX_ATTEMPTS = 2;
+
+  // Correct answer explanations shown after failure
+  const correctAnswers = {
+    q1:  'Doğru cevap: <strong>C) %98</strong> — Tıbbi hataların %98\'i sistem kaynaklıdır.',
+    q2:  'Doğru cevap: <strong>B) Şeffaf Bildirim Kültürü</strong> — Suçlamak hatayı gizletir.',
+    q3:  'Doğru cevap: <strong>İlaç Hataları</strong> — İlaç uygulamaları en riskli alandır.',
+    q4:  'Doğru cevap: <strong>B) Yanlış Yol (Route)</strong> — Tüple verilmesi gereken ilacın IV verilmesidir.',
+    q5:  'Doğru cevap: <strong>Taksir</strong> — TCK Madde 89 kapsamında; niyet yok, dikkat eksikliği var.',
+    q6:  'Doğru cevap: <strong>B) Kast</strong> — Bilerek ve isteyerek gerçekleştirilen eylem.',
+    q7:  'Doğru cevap: <strong>B) Hekimle tekrar görüş</strong> — Şüpheyi dile getirmek yasal yükümlülüktür.',
+    q8:  'Doğru cevap: <strong>B) Reddet, kayıt altına al, bildir</strong> — Anayasa 137 ve TCK 24/3 gereği.',
+    q9:  'Doğru cevap: <strong>Mahremiyet / Veri İhlali</strong> — KVKK kapsamında kişisel sağlık verisi ihlalidir.',
+    q10: 'Doğru cevap: <strong>B) "Yazılmamışsa yapılmamıştır"</strong> — Kayıt, en güçlü hukuki savunmadır.',
+  };
+
+  // Next question/block to unlock after each question is resolved (pass or fail)
+  // 'file' means the whole file unlocks; 'block' means the next sub-question shows
+  const nextStep = {
+    q1:  { type: 'block', id: 'q2-block' },
+    q2:  { type: 'file',  fileNum: 1 },
+    q3:  { type: 'block', id: 'q4-block' },
+    q4:  { type: 'file',  fileNum: 2 },
+    q5:  { type: 'block', id: 'q6-block' },
+    q6:  { type: 'file',  fileNum: 3 },
+    q7:  { type: 'block', id: 'tree-step-2' },
+    q8:  { type: 'file',  fileNum: 4 },
+    q9:  { type: 'block', id: 'q10-block' },
+    q10: { type: 'file',  fileNum: 5 },
+  };
+
+  // ─── STATE ─────────────────────────────────────────────────────────────────
+  let completedFiles = 0;
+  let startTime = Date.now();
+
+  // Per-question state: { attempts, timer, passed, failed }
+  const qState = {};
+  ['q1','q2','q3','q4','q5','q6','q7','q8','q9','q10'].forEach(q => {
+    qState[q] = { attempts: 0, timerInterval: null, timeLeft: Q_TIME, passed: false, failed: false };
+  });
+
+  // ─── GLOBAL TIMER (top bar) ────────────────────────────────────────────────
+  setInterval(() => {
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    const el = document.getElementById('main-timer');
+    el.textContent = `⏱ ${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  }, 1000);
+
+  // ─── START QUESTION TIMER ─────────────────────────────────────────────────
+  function startQTimer(qid) {
+    const st = qState[qid];
+    if (st.timerInterval || st.passed || st.failed) return;
+    st.timeLeft = Q_TIME;
+
+    // Create or update the timer bar for this question
+    const timerEl = document.getElementById('qtimer-'+qid);
+    if (timerEl) updateTimerUI(qid);
+
+    st.timerInterval = setInterval(() => {
+      st.timeLeft--;
+      updateTimerUI(qid);
+      if (st.timeLeft <= 0) {
+        clearInterval(st.timerInterval);
+        st.timerInterval = null;
+        timeExpired(qid);
+      }
+    }, 1000);
+  }
+
+  function updateTimerUI(qid) {
+    const st = qState[qid];
+    const el = document.getElementById('qtimer-'+qid);
+    if (!el) return;
+    const pct = (st.timeLeft / Q_TIME) * 100;
+    const color = st.timeLeft <= 20 ? 'var(--red)' : st.timeLeft <= 60 ? 'var(--yellow)' : 'var(--blue)';
+    const mins = Math.floor(st.timeLeft / 60);
+    const secs = st.timeLeft % 60;
+    el.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+        <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:2px;">⏱ SORU SÜRESİ</span>
+        <span style="font-family:'Share Tech Mono',monospace;font-size:12px;color:${color};${st.timeLeft<=20?'animation:blink 0.5s infinite':''}">${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}</span>
+      </div>
+      <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden;">
+        <div style="height:100%;width:${pct}%;background:${color};border-radius:2px;transition:width 1s linear;box-shadow:0 0 6px ${color}"></div>
+      </div>`;
+  }
+
+  function timeExpired(qid) {
+    const st = qState[qid];
+    if (st.passed || st.failed) return;
+    st.failed = true;
+    lockQuestion(qid, '⏰ Süre doldu!');
+  }
+
+  // ─── LOCK A QUESTION (freeze UI, show correct answer, NO next step) ────────
+  function lockQuestion(qid, reason) {
+    const st = qState[qid];
+    if (st.timerInterval) { clearInterval(st.timerInterval); st.timerInterval = null; }
+
+    // Disable all inputs for this question
+    const optsEl = document.getElementById(qid+'-opts');
+    if (optsEl) {
+      Array.from(optsEl.children).forEach(o => {
+        o.classList.add('disabled');
+        if (o.onclick && o.onclick.toString().includes("'correct'")) o.classList.add('correct');
+      });
+      optsEl.dataset.answered = '1';
+    }
+    const inputEl = document.getElementById(qid+'-input');
+    if (inputEl) { inputEl.disabled = true; if (inputEl.nextElementSibling) inputEl.nextElementSibling.disabled = true; }
+
+    // Show locked feedback — NO continue button, NO next step
+    const fb = document.getElementById(qid+'-wrong');
+    if (fb) {
+      fb.innerHTML = `🔒 <strong>${reason}</strong> Bu soru kilitlendi.<br>${correctAnswers[qid]}`;
+      fb.classList.add('show');
+    }
+
+    // Freeze timer bar at red
+    const timerEl = document.getElementById('qtimer-'+qid);
+    if (timerEl) {
+      timerEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+          <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--red);letter-spacing:2px;">🔒 KİLİTLENDİ</span>
+          <span style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--red);">00:00</span>
+        </div>
+        <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden;">
+          <div style="height:100%;width:100%;background:var(--red);border-radius:2px;"></div>
+        </div>`;
+    }
+  }
+
+  // ─── MULTIPLE CHOICE CHECK ─────────────────────────────────────────────────
+  function checkMC(el, qid, result) {
+    const opts = el.parentElement;
+    const st = qState[qid];
+    if (opts.dataset.answered || st.passed || st.failed) return;
+
+    if (result === 'correct') {
+      // Stop timer
+      if (st.timerInterval) { clearInterval(st.timerInterval); st.timerInterval = null; }
+      st.passed = true;
+      Array.from(opts.children).forEach(o => o.classList.add('disabled'));
+      el.classList.add('correct');
+      document.getElementById(qid+'-correct').classList.add('show');
+      handleCorrect(qid);
+    } else {
+      st.attempts++;
+      el.classList.add('wrong');
+      el.classList.add('disabled');
+
+      if (st.attempts >= MAX_ATTEMPTS) {
+        // Used both attempts — lock, highlight correct, do NOT open next
+        st.failed = true;
+        opts.dataset.answered = '1';
+        Array.from(opts.children).forEach(o => {
+          if (o.onclick && o.onclick.toString().includes("'correct'")) o.classList.add('correct');
+        });
+        lockQuestion(qid, `2 hakkın da bitti.`);
+      } else {
+        // 1st wrong — show hint, keep remaining options active (wrong one stays red)
+        const fb = document.getElementById(qid+'-wrong');
+        if (fb) {
+          fb.innerHTML = `⚠️ Yanlış! <strong>1 hakkın kaldı.</strong><br><small style="color:var(--dim)">${getHint(qid)}</small>`;
+          fb.classList.add('show');
+        }
+      }
+    }
+  }
+
+  // ─── OPEN QUESTION CHECK ───────────────────────────────────────────────────
+  function checkOpen(qid) {
+    const input = document.getElementById(qid+'-input');
+    const btn = input.nextElementSibling;
+    const st = qState[qid];
+    if (input.disabled || st.passed || st.failed) return;
+    const val = input.value.trim().toLowerCase();
+    if (!val) return;
+
+    let correct = false;
+    if (qid === 'q3') correct = val.includes('ilaç') || val.includes('ilac');
+    if (qid === 'q5') correct = val.includes('taksir');
+    if (qid === 'q9') correct = val.includes('mahremiyet') || val.includes('gizlilik') || val.includes('veri') || val.includes('ihlal') || val.includes('kvkk');
+
+    if (correct) {
+      if (st.timerInterval) { clearInterval(st.timerInterval); st.timerInterval = null; }
+      st.passed = true;
+      input.disabled = true; btn.disabled = true;
+      input.classList.add('correct-input');
+      document.getElementById(qid+'-correct').classList.add('show');
+      handleCorrect(qid);
+    } else {
+      st.attempts++;
+      if (st.attempts >= MAX_ATTEMPTS) {
+        st.failed = true;
+        input.disabled = true; btn.disabled = true;
+        input.classList.add('wrong-input');
+        lockQuestion(qid, `${MAX_ATTEMPTS} hakkın tükendi.`);
+      } else {
+        // Show hint, let them retry — keep message visible
+        input.classList.add('wrong-input');
+        const fb = document.getElementById(qid+'-wrong');
+        if (fb) {
+          fb.innerHTML = `⚠️ Yanlış! <strong>1 hakkın kaldı.</strong><br><small style="color:var(--dim)">${getHint(qid)}</small>`;
+          fb.classList.add('show');
+        }
+        setTimeout(() => {
+          input.classList.remove('wrong-input');
+          input.value = '';
+          input.focus();
+        }, 1200);
+      }
+    }
+  }
+
+  // ─── HINTS ────────────────────────────────────────────────────────────────
+  function getHint(qid) {
+    const hints = {
+      q1:  'PDF\'deki pasta grafiğinde "Sistem Kaynaklı" dilimi kaç yüzde gösteriyor?',
+      q2:  'Hata bildirilmezse sistem nasıl düzelir? Suçlama mı, şeffaflık mı?',
+      q3:  'Günlük pratikte hemşireler en sık hangi işlemi gerçekleştirir?',
+      q4:  'Sorun dozla değil, hangi yoldan (route) verildiğiyle ilgili.',
+      q5:  'Niyeti yoktu ama dikkatini de göstermedi. "Kast" değilse ne?',
+      q6:  '"Bilerek ve isteyerek" yapılan eylem kazaya değil neye girer?',
+      q7:  'Şüphe varsa sorgulamak zorunlu — kör itaat yasal savunma değil.',
+      q8:  'Saat 23:00\'da bebeğin O₂ sat. %86. Körü körüne itaat mı, yoksa red?',
+      q9:  'Hasta bilgisi en hassas kişisel veri. WhatsApp paylaşımı hangi hakkı ihlal eder?',
+      q10: 'Mahkemede "yaptım" demek yeterli mi? Hukuki kanıt ne olabilir?',
+    };
+    return hints[qid] || '';
+  }
+
+  // ─── HANDLE CORRECT (unlock next step) ────────────────────────────────────
+  function handleCorrect(qid) {
+    const step = nextStep[qid];
+    if (!step) return;
+    setTimeout(() => {
+      if (step.type === 'block') {
+        const b = document.getElementById(step.id);
+        if (b) { b.style.opacity = '1'; b.style.pointerEvents = 'auto'; }
+        // Start timer for the next question (find its qid)
+        const nextQid = blockToQid[step.id];
+        if (nextQid) startQTimer(nextQid);
+      } else if (step.type === 'file') {
+        unlockFile(step.fileNum);
+      }
+    }, 600);
+  }
+
+  const blockToQid = {
+    'q2-block':    'q2',
+    'q4-block':    'q4',
+    'q6-block':    'q6',
+    'tree-step-2': 'q8',
+    'q10-block':   'q10',
+  };
+
+  // ─── FILE UNLOCK ───────────────────────────────────────────────────────────
+  function unlockFile(n) {
+    completedFiles++;
+    document.getElementById('slot-'+(n-1)).classList.add('unlocked');
+    document.getElementById('progress').style.width = (completedFiles * 20) + '%';
+    setTimeout(() => {
+      document.getElementById('unlock-'+n).classList.add('show');
+      const card = document.getElementById('file-'+n);
+      card.classList.remove('active');
+      card.classList.add('completed');
+      const badge = document.getElementById('badge-'+n);
+      badge.className = 'file-badge badge-done';
+      badge.textContent = '✓ TAMAMLANDI';
+      const icon = card.querySelector('.file-icon');
+      icon.className = 'file-icon done-icon';
+      icon.textContent = '✓';
+    }, 400);
+  }
+
+  // ─── FILE TOGGLE ───────────────────────────────────────────────────────────
+  function toggleFile(n) {
+    const card = document.getElementById('file-'+n);
+    if (card.classList.contains('locked')) return;
+    document.getElementById('body-'+n).classList.toggle('open');
+  }
+
+  // ─── OPEN NEXT FILE ────────────────────────────────────────────────────────
+  function openNext(n) {
+    const card = document.getElementById('file-'+n);
+    card.classList.remove('locked');
+    card.classList.add('active');
+    const badge = document.getElementById('badge-'+n);
+    badge.className = 'file-badge badge-active';
+    badge.textContent = 'AKTİF';
+    const icon = card.querySelector('.file-icon');
+    icon.className = 'file-icon active-icon';
+    icon.textContent = '📂';
+    document.getElementById('body-'+n).classList.add('open');
+    setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    // Start timer for first question of this file
+    const firstQ = { 2:'q3', 3:'q5', 4:'q7', 5:'q9' };
+    if (firstQ[n]) startQTimer(firstQ[n]);
+  }
+
+  // ─── FINAL SCREEN ──────────────────────────────────────────────────────────
+  function showFinal() {
+    const final = document.getElementById('final-screen');
+    final.classList.add('show');
+    setTimeout(() => final.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    document.querySelector('.topbar .status').textContent = '● SİSTEM KURTARILDI';
+    document.querySelector('.topbar .status').style.color = '#00ff88';
+  }
+
+  // ─── BOOT: start timer for first question ─────────────────────────────────
+  window.addEventListener('load', () => {
+    const nameInput = document.getElementById('input-name');
+    const classInput = document.getElementById('input-class');
+    if (nameInput) {
+      nameInput.addEventListener('keydown', e => { if(e.key==='Enter') classInput.focus(); });
+      classInput.addEventListener('keydown', e => { if(e.key==='Enter') startGame(); });
+    }
+  });
+
+  // ─── GİRİŞ FONKSİYONU ────────────────────────────────────────────────────
+  function startGame() {
+    const name = document.getElementById('input-name').value.trim();
+    const cls  = document.getElementById('input-class').value.trim();
+    if (!name || !cls) {
+      document.getElementById('login-error').style.display = 'block';
+      return;
+    }
+    const ls = document.getElementById('login-screen');
+    ls.style.transition = 'opacity 0.5s';
+    ls.style.opacity = '0';
+    setTimeout(() => {
+      ls.style.display = 'none';
+      const badge = document.getElementById('student-badge');
+      document.getElementById('badge-name').textContent = name + ' · ' + cls;
+      badge.style.display = 'block';
+    }, 500);
+    startQTimer('q1');
+  }
+</script>
+</body>
+</html>
